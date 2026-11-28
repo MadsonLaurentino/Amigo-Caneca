@@ -2,212 +2,270 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Amigo Caneca</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Amigo Caneca</title>
+  <style>
+    * { box-sizing: border-box; }
 
-<style>
-* { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 40px 18px;
+      min-height: 100vh;
+      font-family: Arial, sans-serif;
+      background: #f7f3ed;
+      color: #302820;
+    }
 
-body {
-  margin: 0;
-  font-family: Arial, sans-serif;
-  background: #f5f3ef;
-  color: #292722;
-  min-height: 100vh;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  padding: 24px;
-}
+    main {
+      width: 100%;
+      max-width: 650px;
+      margin: 0 auto;
+    }
 
-main {
-  width: 100%;
-  max-width: 520px;
-  background: white;
-  padding: 32px;
-  border-radius: 20px;
-  box-shadow: 0 8px 30px #00000012;
-}
+    h1 {
+      text-align: center;
+      margin-bottom: 8px;
+    }
 
-h1 {
-  text-align: center;
-  margin-top: 0;
-}
+    .intro {
+      text-align: center;
+      color: #71675e;
+      margin-bottom: 28px;
+    }
 
-p {
-  text-align: center;
-  color: #777;
-}
+    .search {
+      display: flex;
+      gap: 8px;
+    }
 
-input {
-  width: 100%;
-  padding: 15px;
-  border: 1px solid #ddd;
-  border-radius: 10px;
-  font-size: 16px;
-  margin: 15px 0 10px;
-}
+    input {
+      flex: 1;
+      min-width: 0;
+      padding: 14px;
+      border: 1px solid #d6cabc;
+      border-radius: 10px;
+      font-size: 16px;
+    }
 
-button {
-  width: 100%;
-  padding: 15px;
-  border: none;
-  border-radius: 10px;
-  background: #292722;
-  color: white;
-  font-size: 16px;
-  cursor: pointer;
-}
+    button {
+      padding: 14px 20px;
+      border: 0;
+      border-radius: 10px;
+      background: #72543d;
+      color: white;
+      font-size: 16px;
+      cursor: pointer;
+    }
 
-#resultado {
-  margin-top: 25px;
-}
+    button:hover { background: #59402e; }
 
-.campo {
-  padding: 12px 0;
-  border-bottom: 1px solid #eee;
-}
+    #message {
+      text-align: center;
+      margin: 22px 0;
+      color: #71675e;
+    }
 
-.campo strong {
-  display: block;
-  margin-bottom: 5px;
-}
+    .person {
+      background: white;
+      border: 1px solid #e5ddd3;
+      border-radius: 14px;
+      padding: 20px;
+      margin-top: 18px;
+      box-shadow: 0 3px 12px #0000000a;
+    }
 
-.erro {
-  color: #a33;
-  text-align: center;
-}
-</style>
+    .person h2 {
+      margin: 0 0 16px;
+      color: #72543d;
+    }
+
+    .answer {
+      padding: 11px 0;
+      border-top: 1px solid #eee8e1;
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+    }
+
+    .answer strong {
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    @media (max-width: 430px) {
+      .search { flex-direction: column; }
+    }
+  </style>
 </head>
 
 <body>
-<main>
-  <h1>☕ Amigo Caneca</h1>
-  <p>Digite o nome de quem você tirou para consultar as preferências.</p>
+  <main>
+    <h1>☕ Amigo Caneca</h1>
+    <p class="intro">Quem você tirou?</p>
 
-  <input id="busca" placeholder="Quem você tirou?">
-  <button onclick="pesquisar()">Pesquisar</button>
+    <div class="search">
+      <input
+        id="searchInput"
+        type="text"
+        placeholder="Digite o nome da pessoa"
+        autocomplete="off"
+      >
+      <button id="searchButton">Pesquisar</button>
+    </div>
 
-  <div id="resultado"></div>
-</main>
+    <p id="message">Digite um nome para consultar as preferências.</p>
+    <section id="results"></section>
+  </main>
 
-<script>
-const CSV_URL = "COLE_AQUI_O_LINK_DA_PLANILHA_PUBLICADA";
+  <script>
+    // Depois vamos colocar aqui o link CSV da planilha pública.
+    const CSV_URL = "COLE_AQUI_O_LINK_CSV_DA_PLANILHA";
 
-let pessoas = [];
+    let people = [];
 
-function interpretarCSV(texto) {
-  const linhas = [];
-  let linha = [];
-  let valor = "";
-  let aspas = false;
-
-  for (let i = 0; i < texto.length; i++) {
-    const c = texto[i];
-
-    if (c === '"' && texto[i + 1] === '"' && aspas) {
-      valor += '"';
-      i++;
-    } else if (c === '"') {
-      aspas = !aspas;
-    } else if (c === "," && !aspas) {
-      linha.push(valor);
-      valor = "";
-    } else if ((c === "\n" || c === "\r") && !aspas) {
-      if (c === "\r" && texto[i + 1] === "\n") i++;
-      linha.push(valor);
-      linhas.push(linha);
-      linha = [];
-      valor = "";
-    } else {
-      valor += c;
+    function normalize(text) {
+      return String(text || "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .trim();
     }
-  }
 
-  if (valor || linha.length) {
-    linha.push(valor);
-    linhas.push(linha);
-  }
+    function parseCSV(text) {
+      const rows = [];
+      let row = [];
+      let cell = "";
+      let quoted = false;
 
-  return linhas;
-}
+      for (let i = 0; i < text.length; i++) {
+        const char = text[i];
+        const next = text[i + 1];
 
-async function carregarDados() {
-  const resposta = await fetch(CSV_URL);
-  if (!resposta.ok) throw new Error("Não foi possível carregar os dados.");
+        if (char === '"' && quoted && next === '"') {
+          cell += '"';
+          i++;
+        } else if (char === '"') {
+          quoted = !quoted;
+        } else if (char === "," && !quoted) {
+          row.push(cell);
+          cell = "";
+        } else if ((char === "\n" || char === "\r") && !quoted) {
+          if (char === "\r" && next === "\n") i++;
+          row.push(cell);
+          if (row.some(value => value.trim() !== "")) rows.push(row);
+          row = [];
+          cell = "";
+        } else {
+          cell += char;
+        }
+      }
 
-  const texto = await resposta.text();
-  const linhas = interpretarCSV(texto);
+      row.push(cell);
+      if (row.some(value => value.trim() !== "")) rows.push(row);
 
-  const cabecalhos = linhas.shift();
+      return rows;
+    }
 
-  pessoas = linhas
-    .filter(linha => linha.some(c => c.trim()))
-    .map(linha => {
-      const pessoa = {};
-      cabecalhos.forEach((titulo, i) => {
-        pessoa[titulo.trim()] = (linha[i] || "").trim();
+    async function loadPeople() {
+      const response = await fetch(CSV_URL);
+
+      if (!response.ok) {
+        throw new Error("Não foi possível acessar a planilha.");
+      }
+
+      const text = await response.text();
+      const rows = parseCSV(text);
+
+      if (rows.length < 2) {
+        throw new Error("A planilha ainda não tem respostas.");
+      }
+
+      const headers = rows[0];
+
+      people = rows.slice(1).map(row => {
+        const person = {};
+        headers.forEach((header, index) => {
+          person[header.trim()] = (row[index] || "").trim();
+        });
+        return person;
+      }).filter(person => Object.values(person)[0]);
+    }
+
+    function showResults() {
+      const query = normalize(
+        document.getElementById("searchInput").value
+      );
+
+      const results = document.getElementById("results");
+      const message = document.getElementById("message");
+
+      results.replaceChildren();
+
+      if (!query) {
+        message.textContent = "Digite um nome para pesquisar.";
+        return;
+      }
+
+      const matches = people.filter(person => {
+        const name = normalize(Object.values(person)[0]);
+        const words = name.split(/\s+/);
+
+        return name.includes(query) ||
+          words.some(word => word.startsWith(query));
       });
-      return pessoa;
-    });
-}
 
-async function pesquisar() {
-  const resultado = document.getElementById("resultado");
-  const nome = document.getElementById("busca").value.trim();
+      if (matches.length === 0) {
+        message.textContent = "Não encontramos esse nome. Tente novamente.";
+        return;
+      }
 
-  if (!nome) {
-    resultado.innerHTML = '<p>Digite um nome para pesquisar.</p>';
-    return;
-  }
+      message.textContent = matches.length > 1
+        ? "Encontramos mais de uma pessoa. Confira os nomes abaixo:"
+        : "Encontramos esta pessoa:";
 
-  resultado.innerHTML = "<p>Buscando...</p>";
+      matches.forEach(person => {
+        const values = Object.values(person);
+        const card = document.createElement("article");
+        card.className = "person";
 
-  try {
-    if (!pessoas.length) await carregarDados();
+        const title = document.createElement("h2");
+        title.textContent = values[0] || "Pessoa";
+        card.appendChild(title);
 
-    const encontrados = pessoas.filter(pessoa =>
-      Object.values(pessoa)[0]
-        ?.toLocaleLowerCase("pt-BR")
-        .includes(nome.toLocaleLowerCase("pt-BR"))
-    );
+        Object.entries(person).slice(1).forEach(([question, answer]) => {
+          if (!question) return;
 
-    if (!encontrados.length) {
-      resultado.innerHTML = '<p>Ninguém encontrado com esse nome.</p>';
-      return;
+          const item = document.createElement("div");
+          item.className = "answer";
+
+          const label = document.createElement("strong");
+          label.textContent = question;
+
+          const value = document.createElement("span");
+          value.textContent = answer || "Não informado";
+
+          item.appendChild(label);
+          item.appendChild(value);
+          card.appendChild(item);
+        });
+
+        results.appendChild(card);
+      });
     }
 
-    resultado.innerHTML = encontrados.map(pessoa => `
-      <h2>${escapar(Object.values(pessoa)[0])}</h2>
-      ${Object.entries(pessoa).slice(1).map(([titulo, valor]) =>
-        valor ? `
-          <div class="campo">
-            <strong>${escapar(titulo)}</strong>
-            ${escapar(valor)}
-          </div>` : ""
-      ).join("")}
-    `).join("");
-  } catch (erro) {
-    resultado.innerHTML =
-      '<p class="erro">Não consegui carregar os dados. Vamos conferir o link da planilha.</p>';
-  }
-}
+    document.getElementById("searchButton")
+      .addEventListener("click", showResults);
 
-function escapar(valor) {
-  return String(valor).replace(/[&<>"']/g, c => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;"
-  })[c]);
-}
+    document.getElementById("searchInput")
+      .addEventListener("keydown", event => {
+        if (event.key === "Enter") showResults();
+      });
 
-document.getElementById("busca").addEventListener("keydown", e => {
-  if (e.key === "Enter") pesquisar();
-});
-</script>
+    loadPeople().catch(error => {
+      document.getElementById("message").textContent =
+        "A busca ainda não está conectada à planilha. Vamos configurar isso no próximo passo.";
+      console.error(error);
+    });
+  </script>
 </body>
 </html>
-
