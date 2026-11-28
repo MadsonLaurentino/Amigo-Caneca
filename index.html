@@ -1,1 +1,213 @@
 
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Amigo Caneca</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #f5f3ef;
+  color: #292722;
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 24px;
+}
+
+main {
+  width: 100%;
+  max-width: 520px;
+  background: white;
+  padding: 32px;
+  border-radius: 20px;
+  box-shadow: 0 8px 30px #00000012;
+}
+
+h1 {
+  text-align: center;
+  margin-top: 0;
+}
+
+p {
+  text-align: center;
+  color: #777;
+}
+
+input {
+  width: 100%;
+  padding: 15px;
+  border: 1px solid #ddd;
+  border-radius: 10px;
+  font-size: 16px;
+  margin: 15px 0 10px;
+}
+
+button {
+  width: 100%;
+  padding: 15px;
+  border: none;
+  border-radius: 10px;
+  background: #292722;
+  color: white;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+#resultado {
+  margin-top: 25px;
+}
+
+.campo {
+  padding: 12px 0;
+  border-bottom: 1px solid #eee;
+}
+
+.campo strong {
+  display: block;
+  margin-bottom: 5px;
+}
+
+.erro {
+  color: #a33;
+  text-align: center;
+}
+</style>
+</head>
+
+<body>
+<main>
+  <h1>☕ Amigo Caneca</h1>
+  <p>Digite o nome de quem você tirou para consultar as preferências.</p>
+
+  <input id="busca" placeholder="Quem você tirou?">
+  <button onclick="pesquisar()">Pesquisar</button>
+
+  <div id="resultado"></div>
+</main>
+
+<script>
+const CSV_URL = "COLE_AQUI_O_LINK_DA_PLANILHA_PUBLICADA";
+
+let pessoas = [];
+
+function interpretarCSV(texto) {
+  const linhas = [];
+  let linha = [];
+  let valor = "";
+  let aspas = false;
+
+  for (let i = 0; i < texto.length; i++) {
+    const c = texto[i];
+
+    if (c === '"' && texto[i + 1] === '"' && aspas) {
+      valor += '"';
+      i++;
+    } else if (c === '"') {
+      aspas = !aspas;
+    } else if (c === "," && !aspas) {
+      linha.push(valor);
+      valor = "";
+    } else if ((c === "\n" || c === "\r") && !aspas) {
+      if (c === "\r" && texto[i + 1] === "\n") i++;
+      linha.push(valor);
+      linhas.push(linha);
+      linha = [];
+      valor = "";
+    } else {
+      valor += c;
+    }
+  }
+
+  if (valor || linha.length) {
+    linha.push(valor);
+    linhas.push(linha);
+  }
+
+  return linhas;
+}
+
+async function carregarDados() {
+  const resposta = await fetch(CSV_URL);
+  if (!resposta.ok) throw new Error("Não foi possível carregar os dados.");
+
+  const texto = await resposta.text();
+  const linhas = interpretarCSV(texto);
+
+  const cabecalhos = linhas.shift();
+
+  pessoas = linhas
+    .filter(linha => linha.some(c => c.trim()))
+    .map(linha => {
+      const pessoa = {};
+      cabecalhos.forEach((titulo, i) => {
+        pessoa[titulo.trim()] = (linha[i] || "").trim();
+      });
+      return pessoa;
+    });
+}
+
+async function pesquisar() {
+  const resultado = document.getElementById("resultado");
+  const nome = document.getElementById("busca").value.trim();
+
+  if (!nome) {
+    resultado.innerHTML = '<p>Digite um nome para pesquisar.</p>';
+    return;
+  }
+
+  resultado.innerHTML = "<p>Buscando...</p>";
+
+  try {
+    if (!pessoas.length) await carregarDados();
+
+    const encontrados = pessoas.filter(pessoa =>
+      Object.values(pessoa)[0]
+        ?.toLocaleLowerCase("pt-BR")
+        .includes(nome.toLocaleLowerCase("pt-BR"))
+    );
+
+    if (!encontrados.length) {
+      resultado.innerHTML = '<p>Ninguém encontrado com esse nome.</p>';
+      return;
+    }
+
+    resultado.innerHTML = encontrados.map(pessoa => `
+      <h2>${escapar(Object.values(pessoa)[0])}</h2>
+      ${Object.entries(pessoa).slice(1).map(([titulo, valor]) =>
+        valor ? `
+          <div class="campo">
+            <strong>${escapar(titulo)}</strong>
+            ${escapar(valor)}
+          </div>` : ""
+      ).join("")}
+    `).join("");
+  } catch (erro) {
+    resultado.innerHTML =
+      '<p class="erro">Não consegui carregar os dados. Vamos conferir o link da planilha.</p>';
+  }
+}
+
+function escapar(valor) {
+  return String(valor).replace(/[&<>"']/g, c => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[c]);
+}
+
+document.getElementById("busca").addEventListener("keydown", e => {
+  if (e.key === "Enter") pesquisar();
+});
+</script>
+</body>
+</html>
+
