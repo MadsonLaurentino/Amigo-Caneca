@@ -365,5 +365,30 @@
       console.error(error);
     });
   </script>
+
+  <!-- Música natalina: arquivo musica-natal.mp3 na mesma pasta deste HTML. -->
+  <audio id="backgroundMusic" src="musica-natal.mp3" loop preload="none"></audio>
+  <script>
+    // Os navegadores bloqueiam autoplay com som; a música começa na primeira interação.
+    (() => {
+      const music = document.getElementById("backgroundMusic");
+      music.volume = 0.18;
+
+      function startMusic() {
+        if (!music.paused) return;
+
+        music.play().then(() => {
+          document.removeEventListener("pointerdown", startMusic);
+          document.removeEventListener("keydown", startMusic);
+        }).catch(() => {
+          // Se o navegador bloquear, tenta novamente na próxima interação.
+        });
+      }
+
+      document.addEventListener("pointerdown", startMusic);
+      document.addEventListener("keydown", startMusic);
+    })();
+  </script>
+
 </body>
 </html>
